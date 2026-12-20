@@ -26,6 +26,9 @@ class DatabaseSeeder extends Seeder
             'tempat_lahir' => 'Malang',
         ]);
 
+        // Pengaturan toko (QRIS diunggah Dev lewat Settings)
+        \App\Models\StoreSetting::current();
+
         // Kategori Awal
         $categories = ['Voucher Game', 'Akun Game', 'Item In-Game', 'Top Up', 'Aplikasi Premium'];
         foreach ($categories as $cat) {

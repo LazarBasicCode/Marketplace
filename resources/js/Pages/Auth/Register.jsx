@@ -1,3 +1,4 @@
+import { GlassButton } from '@/Components/liquid-glass/glass-button';
 import AuthField from '@/Components/AuthField';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -18,7 +19,7 @@ export default function Register() {
     );
 
     return (
-        <GuestLayout heading="Register">
+        <GuestLayout side="left" heading="Open your shop" subheading="One account for buying and selling.">
             <Head title="Register" />
 
             <form onSubmit={submit} className="auth-form">
@@ -26,7 +27,7 @@ export default function Register() {
                 {field('email', 'Enter your email', 'email', 'username')}
                 {field('password', 'Enter your password', 'password', 'new-password')}
                 {field('password_confirmation', 'Confirm your password', 'password', 'new-password')}
-                <button className="auth-submit" disabled={processing}>{processing ? 'Processing…' : 'Register'}</button>
+                <GlassButton type="submit" size="lg" material="tinted" className="w-full border border-[color:color-mix(in_srgb,var(--accent)_55%,transparent)] bg-[color:color-mix(in_srgb,var(--accent)_30%,transparent)] text-white" disabled={processing}>{processing ? 'Processing…' : 'Register'}</GlassButton>
                 <p className="auth-switch">Already have an account? <Link href={route('login')}>Log In</Link></p>
             </form>
         </GuestLayout>

@@ -34,6 +34,16 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'prefs' => fn () => $request->user() ? \App\Models\UserSetting::forUser($request->user())->only([
+                'theme_mode', 'accent_color', 'font_size', 'product_layout', 'button_style', 'animations_enabled',
+                'notif_pesanan', 'notif_pembayaran', 'notif_promo',
+            ]) : null,
+            'flash' => [
+                'status' => fn () => $request->session()->get('status'),
+                'error' => fn () => $request->session()->get('error'),
+            ],
+            'cartCount' => fn () => $request->user() && ! $request->user()->isDev()
+                ? \App\Models\Cart::where('user_id', $request->user()->id)->count() : 0,
         ];
     }
 }

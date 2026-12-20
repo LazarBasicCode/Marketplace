@@ -8,32 +8,20 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // 1. Profil Toko Penjual (Menyimpan QRIS aktif & jam operasional)
-        Schema::create('shop_profiles', function (Blueprint $table) {
+        // 1. Pengaturan Toko (satu baris saja; satu-satunya penjual adalah Dev)
+        Schema::create('store_settings', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('nama_toko');
             $table->string('banner')->nullable();
             $table->text('deskripsi')->nullable();
-            $table->string('qris_image');
+            $table->string('qris_image')->nullable();
             $table->string('nama_qris')->nullable();
             $table->boolean('is_open')->default(true);
             $table->string('jam_operasional')->nullable();
             $table->text('catatan_otomatis')->nullable();
-            $table->timestamps();
-        });
-
-        // 2. Pengajuan Menjadi Penjual
-        Schema::create('seller_applications', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->string('nama_toko');
-            $table->string('qris_image');
-            $table->string('nama_qris')->nullable();
-            $table->enum('status', ['menunggu', 'disetujui', 'ditolak'])->default('menunggu');
-            $table->text('catatan')->nullable();
-            $table->foreignId('diperiksa_oleh')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('diperiksa_pada')->nullable();
+            $table->string('kontak_wa')->nullable();
+            $table->string('kontak_discord')->nullable();
+            $table->boolean('mode_perbaikan')->default(false);
             $table->timestamps();
         });
 
@@ -48,7 +36,6 @@ return new class extends Migration
         // 4. Produk / Item
         Schema::create('items', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('penjual_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('category_id')->nullable()->constrained()->nullOnDelete();
             $table->string('nama');
             $table->text('deskripsi')->nullable();
@@ -71,12 +58,11 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // 6. Pesanan (Dipecah per penjual)
+        // 6. Pesanan (satu pesanan per checkout, dibayar ke QRIS toko)
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->string('kode_pesanan')->unique();
             $table->foreignId('pembeli_id')->constrained('users');
-            $table->foreignId('penjual_id')->constrained('users');
             $table->unsignedBigInteger('subtotal');
             $table->unsignedSmallInteger('kode_unik'); // 1 - 999
             $table->unsignedBigInteger('total');
@@ -111,7 +97,7 @@ return new class extends Migration
             $table->unsignedInteger('jumlah');
             $table->unsignedBigInteger('subtotal');
             $table->text('catatan_pembeli')->nullable(); // ID Game / Email tujuan
-            $table->text('catatan_penjual')->nullable(); // Kode voucher / link item
+            $table->text('catatan_dev')->nullable(); // Kode voucher / link item dari Dev
             $table->string('bukti_kirim')->nullable();
             $table->timestamps();
         });
@@ -164,7 +150,7 @@ return new class extends Migration
             $table->id();
             $table->string('judul');
             $table->text('isi');
-            $table->enum('target_role', ['semua', 'pembeli', 'penjual'])->default('semua');
+            $table->enum('target_role', ['semua', 'pembeli'])->default('semua');
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
@@ -210,7 +196,6 @@ return new class extends Migration
         Schema::dropIfExists('carts');
         Schema::dropIfExists('items');
         Schema::dropIfExists('categories');
-        Schema::dropIfExists('seller_applications');
-        Schema::dropIfExists('shop_profiles');
+        Schema::dropIfExists('store_settings');
     }
 };

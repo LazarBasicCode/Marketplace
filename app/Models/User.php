@@ -15,7 +15,7 @@ class User extends Authenticatable
         'nama', 'username', 'email', 'password', 'role',
         'foto', 'bio', 'tanggal_lahir', 'tempat_lahir',
         'no_wa', 'ig', 'tiktok', 'discord',
-        'status', 'alasan_blacklist', 'kode_referral', 'direferensikan_oleh',
+        'status', 'alasan_blacklist',
     ];
 
     protected $hidden = [
@@ -32,10 +32,14 @@ class User extends Authenticatable
         ];
     }
 
-    // Relasi ke Profil Toko (jika role penjual)
-    public function shopProfile()
+    public function orders()
     {
-        return $this->hasOne(ShopProfile::class);
+        return $this->hasMany(Order::class, 'pembeli_id');
+    }
+
+    public function isDev(): bool
+    {
+        return $this->role === 'dev';
     }
 
     // Relasi ke Pengaturan User

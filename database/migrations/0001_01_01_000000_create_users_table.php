@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
-            $table->enum('role', ['pembeli', 'penjual', 'dev'])->default('pembeli');
+            $table->enum('role', ['pembeli', 'dev'])->default('pembeli');
 
             // Biodata & Kontak
             $table->string('foto')->nullable();
@@ -30,11 +30,9 @@ return new class extends Migration
             $table->string('tiktok')->nullable();
             $table->string('discord')->nullable();
 
-            // Status & Referral
+            // Status akun
             $table->enum('status', ['aktif', 'blacklist'])->default('aktif');
             $table->text('alasan_blacklist')->nullable();
-            $table->string('kode_referral')->unique()->nullable();
-            $table->foreignId('direferensikan_oleh')->nullable()->constrained('users')->nullOnDelete();
 
             $table->rememberToken();
             $table->timestamps();

@@ -251,7 +251,9 @@ const FluxLines = ({
       premultipliedAlpha: true,
       antialias: false,
       depth: false,
-      stencil: false
+      stencil: false,
+      // Wajib agar kaca (GlassCard live) bisa memotret canvas ini kapan saja tanpa hasil kosong/basi.
+      preserveDrawingBuffer: true
     });
     if (!container || !canvas || !gl) return undefined;
 

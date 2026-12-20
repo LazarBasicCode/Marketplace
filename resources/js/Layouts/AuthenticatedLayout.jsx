@@ -1,176 +1,125 @@
-import ApplicationLogo from '@/Components/ApplicationLogo';
-import Dropdown from '@/Components/Dropdown';
-import NavLink from '@/Components/NavLink';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
-import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { GlassButton } from '@/Components/liquid-glass/glass-button';
+import { GlassTabs } from '@/Components/liquid-glass/glass-tabs';
+import { GlassToaster } from '@/Components/liquid-glass/glass-toast';
+import { notify, toaster } from '@/lib/notify';
+import { applyPrefs, fromServer, hasLocalPrefs, setPrefs } from '@/lib/prefs';
+import { sfx } from '@/lib/sound';
+import { router, usePage } from '@inertiajs/react';
+import {
+    Database, LayoutDashboard, LogIn, LogOut, MessageCircle, Package, ReceiptText,
+    Settings, ShoppingCart, SlidersHorizontal, Store, Users, Wallet,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import './app-inner.css';
+
+// Role: guest (belum login), pembeli, dev (satu-satunya penjual).
+// Menu dikelompokkan; garis pemisah hanya di antara kelompok.
+function buildMenu(role, cartCount = 0) {
+    const main = [
+        { value: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard />, href: route('dashboard'), match: 'dashboard' },
+        { value: 'shop', label: 'Shop', icon: <Store />, href: route('shop.index'), match: 'shop.*' },
+    ];
+    const contact = { value: 'contact', label: 'Contact Dev', icon: <MessageCircle />, href: route('contact.index'), match: 'contact.*' };
+    if (role === 'guest') return [...main, { ...contact, divided: true }];
+    if (role === 'dev') {
+        return [
+            ...main,
+            { value: 'produk', label: 'Kelola Produk', icon: <Package />, href: route('products.index'), match: 'products.*', divided: true },
+            { value: 'pesanan', label: 'Transaksi', icon: <Wallet />, href: route('orders.index'), match: 'orders.*' },
+            { value: 'akun', label: 'Kelola Akun', icon: <Users />, href: route('accounts.index'), match: 'accounts.*' },
+            { value: 'toko', label: 'Pengaturan Toko', icon: <SlidersHorizontal />, href: route('store.edit'), match: 'store.*' },
+            { value: 'backup', label: 'Backup', icon: <Database />, href: route('backup.index'), match: 'backup.*' },
+            { value: 'settings', label: 'Settings', icon: <Settings />, href: route('profile.edit'), match: 'profile.*', divided: true },
+            contact,
+        ];
+    }
+    return [
+        ...main,
+        { value: 'keranjang', label: 'Keranjang', icon: <span className="relative grid"><ShoppingCart />{cartCount > 0 && <i className="cart-dot">{cartCount}</i>}</span>, href: route('cart.index'), match: 'cart.*' },
+        { value: 'pesanan', label: 'Pesanan', icon: <ReceiptText />, href: route('orders.index'), match: 'orders.*' },
+        { value: 'settings', label: 'Settings', icon: <Settings />, href: route('profile.edit'), match: 'profile.*', divided: true },
+        contact,
+    ];
+}
+
+// Pesan dari server (flash) dan galat validasi tampil sebagai toast kaca.
+function Flash() {
+    const { flash, errors } = usePage().props;
+    useEffect(() => {
+        if (flash?.error) notify.error(flash.error);
+        else {
+            const e = Object.values(errors ?? {})[0];
+            if (e) notify.error(String(e));
+        }
+        if (flash?.status) notify.success(flash.status);
+    }, [flash, errors]);
+    return null;
+}
 
 export default function AuthenticatedLayout({ header, children }) {
-    const user = usePage().props.auth.user;
+    const { user, } = usePage().props.auth;
+    const serverPrefs = usePage().props.prefs;
+    const cartCount = usePage().props.cartCount ?? 0;
+    const menu = buildMenu(user ? user.role : 'guest', cartCount);
+    const current = menu.find((m) => m.match && route().current(m.match))?.value ?? null;
 
-    const [showingNavigationDropdown, setShowingNavigationDropdown] =
-        useState(false);
+    const [value, setValue] = useState(current);
+    const [soon, setSoon] = useState(false);
+    const timer = useRef();
+    useEffect(() => setValue(current), [current]);
+    useEffect(() => () => clearTimeout(timer.current), []);
+
+    // Terapkan tema; perangkat baru memakai preferensi dari akun.
+    useEffect(() => {
+        if (serverPrefs && !hasLocalPrefs()) setPrefs(fromServer(serverPrefs));
+        else applyPrefs();
+    }, []);
+
+    // Bunyi klik halus untuk kontrol yang bisa ditekan.
+    useEffect(() => {
+        const on = (e) => e.target.closest?.('button, a.btn, [role=radio], [role=tab], summary, .chip, .sbtn') && sfx.click();
+        document.addEventListener('pointerdown', on);
+        return () => document.removeEventListener('pointerdown', on);
+    }, []);
+
+    // Geser atau klik; pindah halaman setelah lensa berhenti sebentar.
+    const choose = (v) => {
+        setValue(v);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+            const m = menu.find((x) => x.value === v);
+            if (m.soon) {
+                setSoon(m.label);
+                setValue(current);
+                setTimeout(() => setSoon(false), 1600);
+            } else if (v !== current) router.visit(m.href);
+        }, 450);
+    };
+
+    const options = menu.map(({ value: v, label, icon, divided }) => ({
+        value: v, icon, divided, 'aria-label': label,
+        label: v === value ? label : null,
+    }));
 
     return (
-        <div className="min-h-screen bg-gray-100">
-            <nav className="border-b border-gray-100 bg-white">
-                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div className="flex h-16 justify-between">
-                        <div className="flex">
-                            <div className="flex shrink-0 items-center">
-                                <Link href="/">
-                                    <ApplicationLogo className="block h-9 w-auto fill-current text-gray-800" />
-                                </Link>
-                            </div>
-
-                            <div className="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                                <NavLink
-                                    href={route('dashboard')}
-                                    active={route().current('dashboard')}
-                                >
-                                    Dashboard
-                                </NavLink>
-                            </div>
-                        </div>
-
-                        <div className="hidden sm:ms-6 sm:flex sm:items-center">
-                            <div className="relative ms-3">
-                                <Dropdown>
-                                    <Dropdown.Trigger>
-                                        <span className="inline-flex rounded-md">
-                                            <button
-                                                type="button"
-                                                className="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out hover:text-gray-700 focus:outline-none"
-                                            >
-                                                {user.name}
-
-                                                <svg
-                                                    className="-me-0.5 ms-2 h-4 w-4"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    viewBox="0 0 20 20"
-                                                    fill="currentColor"
-                                                >
-                                                    <path
-                                                        fillRule="evenodd"
-                                                        d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                                        clipRule="evenodd"
-                                                    />
-                                                </svg>
-                                            </button>
-                                        </span>
-                                    </Dropdown.Trigger>
-
-                                    <Dropdown.Content>
-                                        <Dropdown.Link
-                                            href={route('profile.edit')}
-                                        >
-                                            Profile
-                                        </Dropdown.Link>
-                                        <Dropdown.Link
-                                            href={route('logout')}
-                                            method="post"
-                                            as="button"
-                                        >
-                                            Log Out
-                                        </Dropdown.Link>
-                                    </Dropdown.Content>
-                                </Dropdown>
-                            </div>
-                        </div>
-
-                        <div className="-me-2 flex items-center sm:hidden">
-                            <button
-                                onClick={() =>
-                                    setShowingNavigationDropdown(
-                                        (previousState) => !previousState,
-                                    )
-                                }
-                                className="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none"
-                            >
-                                <svg
-                                    className="h-6 w-6"
-                                    stroke="currentColor"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        className={
-                                            !showingNavigationDropdown
-                                                ? 'inline-flex'
-                                                : 'hidden'
-                                        }
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        strokeWidth="2"
-                                        d="M4 6h16M4 12h16M4 18h16"
-                                    />
-                                    <path
-                                        className={
-                                            showingNavigationDropdown
-                                                ? 'inline-flex'
-                                                : 'hidden'
-                                        }
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        strokeWidth="2"
-                                        d="M6 18L18 6M6 6l12 12"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div
-                    className={
-                        (showingNavigationDropdown ? 'block' : 'hidden') +
-                        ' sm:hidden'
-                    }
-                >
-                    <div className="space-y-1 pb-3 pt-2">
-                        <ResponsiveNavLink
-                            href={route('dashboard')}
-                            active={route().current('dashboard')}
-                        >
-                            Dashboard
-                        </ResponsiveNavLink>
-                    </div>
-
-                    <div className="border-t border-gray-200 pb-1 pt-4">
-                        <div className="px-4">
-                            <div className="text-base font-medium text-gray-800">
-                                {user.name}
-                            </div>
-                            <div className="text-sm font-medium text-gray-500">
-                                {user.email}
-                            </div>
-                        </div>
-
-                        <div className="mt-3 space-y-1">
-                            <ResponsiveNavLink href={route('profile.edit')}>
-                                Profile
-                            </ResponsiveNavLink>
-                            <ResponsiveNavLink
-                                method="post"
-                                href={route('logout')}
-                                as="button"
-                            >
-                                Log Out
-                            </ResponsiveNavLink>
-                        </div>
-                    </div>
-                </div>
+        <div className="app">
+            <nav className="topnav" aria-label="Menu utama">
+                <GlassTabs size="lg" aria-label="Menu utama" options={options} value={value} onValueChange={choose} />
+                {user ? (
+                    <GlassButton size="lg" icon={<LogOut />} aria-label="Keluar" className="!px-3.5"
+                        onClick={() => router.post(route('logout'))} />
+                ) : (
+                    <GlassButton size="lg" icon={<LogIn />} onClick={() => router.visit(route('login'))}>Masuk</GlassButton>
+                )}
+                {soon && <p className="soon-note" role="status">{soon} · segera hadir</p>}
             </nav>
 
-            {header && (
-                <header className="bg-white shadow">
-                    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-                        {header}
-                    </div>
-                </header>
-            )}
-
-            <main>{children}</main>
+            <Flash />
+            <GlassToaster toaster={toaster} side="bottom" align="end" />
+            <main className="app-main">
+                {header && <div className="app-header">{header}</div>}
+                {children}
+            </main>
         </div>
     );
 }

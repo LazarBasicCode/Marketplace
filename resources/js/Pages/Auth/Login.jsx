@@ -1,3 +1,5 @@
+import { GlassButton } from '@/Components/liquid-glass/glass-button';
+import { Checkbox } from '@/Components/liquid-glass/controls/Checkbox';
 import AuthField from '@/Components/AuthField';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -11,7 +13,7 @@ export default function Login({ status, canResetPassword }) {
     };
 
     return (
-        <GuestLayout heading="Login">
+        <GuestLayout heading="Welcome back" subheading="Sign in to keep buying and selling.">
             <Head title="Log in" />
             {status && <p className="mb-4 text-sm text-green-300">{status}</p>}
 
@@ -21,13 +23,11 @@ export default function Login({ status, canResetPassword }) {
                 <AuthField id="password" label="Enter your password" type="password" autoComplete="current-password"
                     value={data.password} error={errors.password} onChange={(v) => setData('password', v)} />
                 <div className="auth-row">
-                    <label className="flex items-center gap-2">
-                        <input type="checkbox" checked={data.remember} onChange={(e) => setData('remember', e.target.checked)} />
-                        Remember me
-                    </label>
+                    <Checkbox theme="dark" label="Remember me" checked={data.remember}
+                        onChange={(v) => setData('remember', v)} />
                     {canResetPassword && <Link href={route('password.request')}>Forgot password?</Link>}
                 </div>
-                <button className="auth-submit" disabled={processing}>{processing ? 'Processing…' : 'Log In'}</button>
+                <GlassButton type="submit" size="lg" material="tinted" className="w-full border border-[color:color-mix(in_srgb,var(--accent)_55%,transparent)] bg-[color:color-mix(in_srgb,var(--accent)_30%,transparent)] text-white" disabled={processing}>{processing ? 'Processing…' : 'Log In'}</GlassButton>
                 <p className="auth-switch">Don’t have an account? <Link href={route('register')}>Register</Link></p>
             </form>
         </GuestLayout>
