@@ -82,3 +82,19 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Teks tidak bisa diseleksi/di-drag di seluruh aplikasi, supaya enak menggeser modal, kartu, dan lainnya.
+   Kolom isian tetap bisa diseleksi agar mengetik, menyalin, dan menempel tetap normal. */
+*, *::before, *::after {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+img, svg, a, canvas {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+input, textarea, select, [contenteditable=""], [contenteditable="true"], [data-selectable] {
+  -webkit-user-select: text;
+  user-select: text;
+}

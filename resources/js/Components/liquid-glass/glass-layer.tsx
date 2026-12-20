@@ -45,6 +45,7 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
+import { useLiveBackdrop } from './live-backdrop'
 import {
   BUD,
   DESIGN_HEIGHT,
@@ -512,7 +513,7 @@ export function GlassLayer({
   tint = 0.6,
   blur = 0,
   backdrop,
-  live = false,
+  live: liveProp = false,
   slack = 0,
   except,
   trigger,
@@ -525,6 +526,15 @@ export function GlassLayer({
   optics,
 }: GlassLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // Live bila diminta, atau bila visualizer bergerak tepat di belakang kaca ini. Hanya kaca di zona live
+  // (navbar, atau elemen dengan data-glass-live) yang ikut: kaca lain (modal, kartu, tombol di konten) tetap biasa,
+  // karena memotret ulang halaman tiap frame itu mahal dan di luar zona itu latarnya diam.
+  const backdropMoves = useLiveBackdrop()
+  const [inLiveZone, setInLiveZone] = useState(false)
+  useLayoutEffect(() => {
+    setInLiveZone(!!canvasRef.current?.parentElement?.closest('.topnav, [data-glass-live]'))
+  }, [])
+  const live = liveProp || (backdropMoves && inLiveZone)
   // The droplet mode changes without rebuilding the glass, so the change itself animates.
   const dropletRef = useRef(droplet)
   dropletRef.current = droplet

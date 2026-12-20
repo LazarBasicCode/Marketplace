@@ -13,10 +13,10 @@
 
 /* Latar dari Dev: gambar, bayangan penjaga keterbacaan, dan visualizer beat di bawah navbar. */
 .app[data-bg] { background: transparent; position: relative; z-index: 1; }
-.bd { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #0b0d12; --beat: 0; pointer-events: none; }
-.bd-img { position: absolute; inset: -2%; background-size: cover; background-position: center; filter: brightness(.62) saturate(.95); transform: scale(calc(1 + var(--beat) * .018)); transition: transform .08s linear; }
-.bd-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgb(11 13 18 / .55), rgb(11 13 18 / .15) 30%, rgb(11 13 18 / .5)); }
-.bd-beat { position: absolute; left: 50%; translate: -50% 0; top: 4.35rem; width: min(76rem, calc(100% - 3rem)); height: 44px; }
+.bd { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #0b0d12; pointer-events: none; }
+.bd-img { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; filter: brightness(.86) saturate(1.05); }
+.bd-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgb(11 13 18 / .35), rgb(11 13 18 / .06) 30%, rgb(11 13 18 / .32)); }
+.bd-beat { position: absolute; top: 0; left: 0; width: 100%; height: 4.35rem; } /* puncak gelombang berhenti tepat di bawah navbar */
 .bgm-ctl { position: fixed; left: 1.1rem; bottom: 1.1rem; z-index: 60; display: flex; align-items: center; gap: .5rem; }
 .bgm-ctl input[type=range] { width: 0; opacity: 0; transition: width .25s, opacity .2s; accent-color: var(--primary); }
 .bgm-ctl:hover input[type=range], .bgm-ctl:focus-within input[type=range] { width: 6rem; opacity: 1; }
@@ -268,3 +268,35 @@ html[data-motion='off'] *, html[data-motion='off'] *::before, html[data-motion='
 .swatch:hover { scale: 1.15; }
 .swatch[data-on] { outline-color: var(--ink); }
 input[type='range'] { accent-color: var(--primary); width: 10rem; }
+
+/* Kartu kaca (hanya saat ada wallpaper): isi tembus pandang + blur seperti modal, supaya tidak menutupi gambar. */
+.app[data-bg] :is(.card, .stat-card, .pcard) {
+  background: rgb(0 0 0 / .42);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  border: 1px solid rgb(255 255 255 / .22);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 10px 28px rgb(0 0 0 / .32);
+}
+/* Mode terang + wallpaper: wallpaper tetap gelap, jadi kartu dibuat putih cukup pekat (teks gelap terbaca)
+   dan teks yang langsung di atas gambar (judul halaman) dibuat putih. */
+html[data-theme='light'] .app[data-bg] :is(.card, .stat-card, .pcard) {
+  --ink-muted: #4a5873; --ink-faint: #66728b;
+  background: rgb(255 255 255 / .8);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  backdrop-filter: blur(16px) saturate(1.1);
+  border-color: rgb(255 255 255 / .9);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 10px 28px rgb(0 0 0 / .28);
+}
+html[data-theme='light'] .app[data-bg] .page-title { color: #fff; text-shadow: 0 1px 14px rgb(0 0 0 / .65); }
+html[data-theme='light'] .app[data-bg] .page-subtitle { color: rgb(255 255 255 / .82); text-shadow: 0 1px 10px rgb(0 0 0 / .6); }
+
+/* Pemilih warna beat (Dev) */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.swatch { position: relative; width: 28px; height: 28px; border-radius: 50%; padding: 0; cursor: pointer; background: var(--c); border: 2px solid var(--border-strong); transition: scale .12s, border-color .12s; }
+.swatch:hover { scale: 1.12; }
+.swatch[data-on] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--primary); }
+.swatch-auto { width: auto; padding: 0 12px; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 12px; font-weight: 600; }
+.swatch-custom { width: auto; padding: 0 12px 0 34px; display: inline-flex; align-items: center; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 12px; font-weight: 600; overflow: hidden; }
+.swatch-custom::before { content: ''; position: absolute; left: 4px; top: 50%; translate: 0 -50%; width: 18px; height: 18px; border-radius: 50%; background: var(--c); border: 1px solid var(--border-strong); }
+.swatch-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.beat-preview { height: 18px; border-radius: 0 0 40% 40% / 0 0 100% 100%; background: var(--c); opacity: .95; }

@@ -65,6 +65,7 @@ class HandleInertiaRequests extends Middleware
                     'image' => $s->bg_image ? \App\Support\Media::url($s->bg_image).$v : null,
                     'lagu' => $s->bg_lagu ? \App\Support\Media::url($s->bg_lagu).$v : null,
                     'beat' => (bool) $s->bg_beat,
+                    'beat_warna' => $s->bg_beat_warna,
                 ];
             },
             'cartCount' => fn () => $request->user() && ! $request->user()->isDev()

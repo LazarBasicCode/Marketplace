@@ -33,6 +33,7 @@ class SettingsController extends Controller
                     'lagu' => \App\Support\Media::url(StoreSetting::current()->bg_lagu),
                     'lagu_nama' => StoreSetting::current()->bg_lagu_nama,
                     'beat' => (bool) StoreSetting::current()->bg_beat,
+                    'beat_warna' => StoreSetting::current()->bg_beat_warna,
                 ],
                 'announcement' => ['judul' => $ann?->judul ?? '', 'isi' => $ann?->isi ?? '', 'aktif' => $ann?->is_active ?? true],
             ] : null,
@@ -112,11 +113,12 @@ class SettingsController extends Controller
             'hapus_background' => ['boolean'],
             'hapus_lagu' => ['boolean'],
             'bg_beat' => ['boolean'],
+            'beat_warna' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
         ]);
 
         $s = StoreSetting::current();
         $disk = Storage::disk('public');
-        $bg = ['mode_perbaikan' => $data['maintenance'] ?? false, 'bg_beat' => $data['bg_beat'] ?? true];
+        $bg = ['mode_perbaikan' => $data['maintenance'] ?? false, 'bg_beat' => $data['bg_beat'] ?? true, 'bg_beat_warna' => filled($data['beat_warna'] ?? null) ? strtolower($data['beat_warna']) : null];
         if ($request->hasFile('background') || ! empty($data['hapus_background'])) {
             if ($s->bg_image) {
                 $disk->delete($s->bg_image);

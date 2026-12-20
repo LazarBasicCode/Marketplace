@@ -143,11 +143,16 @@ function Security({ sessions }) {
     );
 }
 
+const BEAT_WARNA = [
+    ['Putih', '#ffffff'], ['Biru', '#7b93ec'], ['Ungu', '#b08cf5'], ['Pink', '#f472b6'], ['Merah', '#f0685f'],
+    ['Oranye', '#f59e42'], ['Kuning', '#ffd84d'], ['Hijau', '#3ddc84'], ['Cyan', '#22d3ee'], ['Hitam', '#000000'],
+];
+
 function Website({ tools }) {
     const bg = tools.background;
     const { data, setData, post, processing } = useForm({
         maintenance: tools.maintenance, ...tools.announcement,
-        background: null, lagu: null, hapus_background: false, hapus_lagu: false, bg_beat: bg.beat,
+        background: null, lagu: null, hapus_background: false, hapus_lagu: false, bg_beat: bg.beat, beat_warna: bg.beat_warna ?? '',
     });
     const [fileKey, setFileKey] = useState(0);
     const [laguErr, setLaguErr] = useState('');
@@ -189,6 +194,27 @@ function Website({ tools }) {
                     <label className="fld-check mt-2"><input type="checkbox" checked={data.hapus_lagu} onChange={(e) => setData('hapus_lagu', e.target.checked)} /> Hapus lagu</label>
                 </>}
                 <div className="mt-3"><Toggle label="Efek beat" hint="Batang visualizer bergerak mengikuti beat lagu." checked={data.bg_beat} onChange={(v) => setData('bg_beat', v)} /></div>
+                {data.bg_beat && (
+                    <div className="mt-3">
+                        <p className="font-semibold">Warna beat</p>
+                        <p className="muted">Hanya Dev yang bisa mengubahnya. "Otomatis" mengikuti mode terang/gelap pengunjung.</p>
+                        <div className="swatches mt-2" role="radiogroup" aria-label="Warna beat">
+                            <button type="button" role="radio" aria-checked={!data.beat_warna} className="swatch swatch-auto" data-on={!data.beat_warna ? '' : undefined}
+                                onClick={() => setData('beat_warna', '')}>Otomatis</button>
+                            {BEAT_WARNA.map(([nama, hex]) => (
+                                <button key={hex} type="button" role="radio" aria-checked={data.beat_warna === hex} aria-label={nama} title={nama}
+                                    className="swatch" style={{ '--c': hex }} data-on={data.beat_warna === hex ? '' : undefined}
+                                    onClick={() => setData('beat_warna', hex)} />
+                            ))}
+                            <label className="swatch swatch-custom" title="Warna sendiri" data-on={data.beat_warna && !BEAT_WARNA.some(([, h]) => h === data.beat_warna) ? '' : undefined}
+                                style={{ '--c': data.beat_warna || '#7b93ec' }}>
+                                <input type="color" value={data.beat_warna || '#7b93ec'} onChange={(e) => setData('beat_warna', e.target.value)} aria-label="Warna sendiri" />
+                                <span>Kustom</span>
+                            </label>
+                        </div>
+                        <div className="beat-preview mt-2" style={{ '--c': data.beat_warna || 'var(--ink)' }} aria-hidden />
+                    </div>
+                )}
                 <p className="muted mt-2">Browser memutar musik setelah pengunjung menyentuh halaman sekali; mereka bisa mematikannya lewat tombol suara di pojok kiri bawah.</p>
             </div>
             <div className="span2"><Toggle label="Mode perbaikan" hint="Pengunjung dan pembeli melihat halaman perbaikan. Hanya Dev yang bisa masuk." checked={data.maintenance} onChange={(v) => setData('maintenance', v)} /></div>

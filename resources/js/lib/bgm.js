@@ -8,14 +8,22 @@ const subs = new Set();
 const emit = () => subs.forEach((f) => f());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ on: state.on, vol: state.vol })); } catch { /* diblokir */ } };
 
-let audio = null, ctx = null, analyser = null, freq = null;
+let audio = null, ctx = null, analyser = null, freq = null, gain = null;
+
+// Volume/mute hanya mengatur suara yang keluar. Analisis diambil SEBELUM gain, jadi visualizer
+// tetap penuh walau volume kecil atau musik dibisukan (lagu tetap berjalan, hanya senyap).
+const level = () => (state.on ? state.vol : 0);
+function applyVolume() {
+    if (gain) { gain.gain.value = level(); if (audio) audio.volume = 1; }
+    else if (audio) audio.volume = level();
+}
 
 function el() {
     if (audio) return audio;
     audio = new Audio();
     audio.loop = true;
     audio.preload = 'auto';
-    audio.volume = state.vol;
+    audio.volume = level();
     audio.addEventListener('play', () => { state = { ...state, playing: true, blocked: false }; emit(); });
     audio.addEventListener('pause', () => { state = { ...state, playing: false }; emit(); });
     return audio;
@@ -31,13 +39,16 @@ function graph() {
     analyser.fftSize = 1024;
     analyser.smoothingTimeConstant = 0.72;
     freq = new Uint8Array(analyser.frequencyBinCount);
+    gain = ctx.createGain();
     const src = ctx.createMediaElementSource(el());
-    src.connect(analyser);
-    analyser.connect(ctx.destination);
+    src.connect(analyser);   // jalur analisis: tidak terpengaruh volume
+    src.connect(gain);       // jalur suara: ikut volume/mute
+    gain.connect(ctx.destination);
+    applyVolume();
 }
 
 async function tryPlay() {
-    if (!audio || !audio.src || !state.on) return;
+    if (!audio || !audio.src) return;
     try { graph(); await audio.play(); } catch { state = { ...state, blocked: true }; emit(); }
 }
 
@@ -55,13 +66,14 @@ export const bgm = {
         tryPlay();
     },
     // Browser menolak autoplay: mulai pada gerakan pertama pengguna.
-    resumeOnGesture() { if (state.on && state.blocked) tryPlay(); },
+    resumeOnGesture() { if (state.blocked) tryPlay(); },
     toggle() {
         state = { ...state, on: !state.on }; save();
-        if (state.on) tryPlay(); else audio?.pause();
+        applyVolume();       // bisu = gain 0, lagu tetap jalan agar visualizer tetap bergerak
+        tryPlay();
         emit();
     },
-    setVolume(v) { state = { ...state, vol: v }; save(); if (audio) audio.volume = v; emit(); },
+    setVolume(v) { state = { ...state, vol: v }; save(); applyVolume(); emit(); },
     // Data frekuensi saat ini (0-255 per bin), atau null bila belum ada analisis.
     spectrum() { if (!analyser) return null; analyser.getByteFrequencyData(freq); return freq; },
     sampleRate: () => ctx?.sampleRate ?? 44100,

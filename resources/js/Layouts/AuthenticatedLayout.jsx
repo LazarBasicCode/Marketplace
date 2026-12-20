@@ -109,7 +109,8 @@ export default function AuthenticatedLayout({ header, children }) {
         <div className="app" data-bg={hasBackdrop ? '' : undefined}>
             <Backdrop />
             <nav className="topnav" aria-label="Menu utama">
-                <GlassTabs size="lg" aria-label="Menu utama" options={options} value={value} onValueChange={choose} />
+                <GlassTabs size="lg" aria-label="Menu utama" options={options} value={value} onValueChange={choose}
+                    className="!bg-white/75 ring-1 ring-black/10 backdrop-blur-md dark:!bg-neutral-950/75 dark:ring-white/15" />
                 {user ? (
                     <GlassButton size="lg" icon={<LogOut />} aria-label="Keluar" className="!px-3.5"
                         onClick={() => router.post(route('logout'))} />
