@@ -6,6 +6,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ItemController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
@@ -18,6 +19,7 @@ Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 Route::get('/dashboard', fn () => redirect()->route('dashboard'));
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/kontak', [ContactController::class, 'index'])->name('contact.index');
+Route::get('/media/{dir}/{file}', [MediaController::class, 'show'])->where('file', '[A-Za-z0-9._-]+')->name('media.show');
 
 // Login wajib (middleware role juga memblokir akun blacklist).
 Route::middleware('role:pembeli,dev')->group(function () {

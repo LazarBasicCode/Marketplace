@@ -37,7 +37,7 @@ class ShopController extends Controller
                 'harga' => $i->harga,
                 'stok' => $i->stok,
                 'terjual' => $i->terjual,
-                'foto_url' => $i->foto ? Storage::url($i->foto) : null,
+                'foto_url' => \App\Support\Media::url($i->foto),
                 'kategori' => $i->category?->nama,
                 'label_data_pembeli' => $i->label_data_pembeli,
             'wajib_diisi' => (bool) $i->wajib_diisi,

@@ -1,3 +1,5 @@
+import Backdrop from '@/Components/Backdrop';
+import CheckoutModal from '@/Components/CheckoutModal';
 import { GlassButton } from '@/Components/liquid-glass/glass-button';
 import { GlassTabs } from '@/Components/liquid-glass/glass-tabs';
 import { GlassToaster } from '@/Components/liquid-glass/glass-toast';
@@ -60,6 +62,8 @@ export default function AuthenticatedLayout({ header, children }) {
     const { user, } = usePage().props.auth;
     const serverPrefs = usePage().props.prefs;
     const cartCount = usePage().props.cartCount ?? 0;
+    const checkout = usePage().props.checkout ?? null;
+    const hasBackdrop = !!usePage().props.backdrop;
     const menu = buildMenu(user ? user.role : 'guest', cartCount);
     const current = menu.find((m) => m.match && route().current(m.match))?.value ?? null;
 
@@ -102,7 +106,8 @@ export default function AuthenticatedLayout({ header, children }) {
     }));
 
     return (
-        <div className="app">
+        <div className="app" data-bg={hasBackdrop ? '' : undefined}>
+            <Backdrop />
             <nav className="topnav" aria-label="Menu utama">
                 <GlassTabs size="lg" aria-label="Menu utama" options={options} value={value} onValueChange={choose} />
                 {user ? (
@@ -115,6 +120,7 @@ export default function AuthenticatedLayout({ header, children }) {
             </nav>
 
             <Flash />
+            {user && user.role !== 'dev' && <CheckoutModal checkout={checkout} />}
             <GlassToaster toaster={toaster} side="bottom" align="end" />
             <main className="app-main">
                 {header && <div className="app-header">{header}</div>}

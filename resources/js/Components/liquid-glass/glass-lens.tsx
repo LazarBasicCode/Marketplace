@@ -56,6 +56,20 @@ function cornerOf(el: Element, w: number, h: number) {
   return v.endsWith('%') ? (Math.min(w, h) * parseFloat(v)) / 100 : parseFloat(v) || 0
 }
 
+/**
+ * Faktor zoom/skala efektif sebuah elemen: getBoundingClientRect() mengembalikan piksel visual
+ * (sudah terkena CSS `zoom` atau transform leluhur), sedangkan offsetWidth, ukuran kanvas, dan
+ * semua koordinat lensa memakai piksel layout. Tanpa normalisasi ini lensa meleset dari pilnya
+ * begitu `zoom` di leluhur bukan 1 (mis. pengaturan "Ukuran teks" pada .app-main).
+ */
+function zoomOf(el: HTMLElement) {
+  const w = el.offsetWidth
+  if (!w) return 1
+  const k = el.getBoundingClientRect().width / w
+  // offsetWidth dibulatkan: selisih kecil di sekitar 1 bukan zoom.
+  return Math.abs(k - 1) < 0.02 || !Number.isFinite(k) || k <= 0 ? 1 : k
+}
+
 const svgCache = new WeakMap<Element, Map<string, HTMLImageElement>>()
 
 function drawSvg(ctx: CanvasRenderingContext2D, el: SVGSVGElement, color: string, x: number, y: number, w: number, h: number, redraw: () => void) {
@@ -92,6 +106,7 @@ function paintOptions(
   redraw: () => void,
 ) {
   const o = root.getBoundingClientRect()
+  const k = zoomOf(root)
   let lang: string | undefined
   try {
     lang = Intl.getCanonicalLocales(document.documentElement.lang)[0]
@@ -103,26 +118,28 @@ function paintOptions(
     const st = getComputedStyle(el)
     if (st.display === 'none' || st.visibility === 'hidden') return
     const r = el.getBoundingClientRect()
-    const x = r.left - o.left
-    const y = r.top - o.top
+    const x = (r.left - o.left) / k
+    const y = (r.top - o.top) / k
+    const rw = r.width / k
+    const rh = r.height / k
     if (el instanceof SVGSVGElement) {
-      if (r.width < 1 || r.height < 1) return
-      drawSvg(back, el, through(st.color), x, y, r.width, r.height, redraw)
-      drawSvg(front, el, selectedColor, x, y, r.width, r.height, redraw)
+      if (rw < 1 || rh < 1) return
+      drawSvg(back, el, through(st.color), x, y, rw, rh, redraw)
+      drawSvg(front, el, selectedColor, x, y, rw, rh, redraw)
       return
     }
-    if (st.display !== 'contents' && r.width > 1 && r.height > 1) {
-      const radius = Math.min(parseFloat(st.borderTopLeftRadius) || 0, r.width / 2, r.height / 2)
+    if (st.display !== 'contents' && rw > 1 && rh > 1) {
+      const radius = Math.min(parseFloat(st.borderTopLeftRadius) || 0, rw / 2, rh / 2)
       if (visible(st.backgroundColor)) {
         back.beginPath()
-        back.roundRect(x, y, r.width, r.height, radius)
+        back.roundRect(x, y, rw, rh, radius)
         back.fillStyle = st.backgroundColor
         back.fill()
       }
       const bw = parseFloat(st.borderTopWidth) || 0
       if (bw > 0 && st.borderTopStyle !== 'none' && visible(st.borderTopColor)) {
         back.beginPath()
-        back.roundRect(x + bw / 2, y + bw / 2, r.width - bw, r.height - bw, Math.max(0, radius - bw / 2))
+        back.roundRect(x + bw / 2, y + bw / 2, rw - bw, rh - bw, Math.max(0, radius - bw / 2))
         back.lineWidth = bw
         back.strokeStyle = st.borderTopColor
         back.stroke()
@@ -135,6 +152,9 @@ function paintOptions(
         range.selectNodeContents(n)
         const m = range.getBoundingClientRect()
         if (m.width < 1) continue
+        const mLeft = (m.left - o.left) / k
+        const mTop = (m.top - o.top) / k
+        const mHeight = m.height / k
         // Labels are drawn as the page shows them (`uppercase` tabs).
         const raw = n.textContent.trim()
         const text = st.textTransform === 'uppercase' ? raw.toLocaleUpperCase(lang) : st.textTransform === 'lowercase' ? raw.toLocaleLowerCase(lang) : raw
@@ -148,7 +168,7 @@ function paintOptions(
           ctx.textBaseline = 'alphabetic'
           const mt = ctx.measureText(text)
           ctx.fillStyle = color
-          ctx.fillText(text, m.left - o.left, m.top - o.top + (m.height - mt.fontBoundingBoxAscent - mt.fontBoundingBoxDescent) / 2 + mt.fontBoundingBoxAscent)
+          ctx.fillText(text, mLeft, mTop + (mHeight - mt.fontBoundingBoxAscent - mt.fontBoundingBoxDescent) / 2 + mt.fontBoundingBoxAscent)
         }
       }
     }
@@ -233,9 +253,10 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     }
     const options = () =>
       [...root.querySelectorAll<HTMLElement>('[role="radio"], [role="tab"]')].map((el) => {
+        const k = zoomOf(root)
         const a = root.getBoundingClientRect()
         const b = el.getBoundingClientRect()
-        return { el, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height }
+        return { el, x: (b.left - a.left + b.width / 2) / k, y: (b.top - a.top + b.height / 2) / k, w: b.width / k, h: b.height / k }
       })
     const isColumn = (list: ReturnType<typeof options>) =>
       list.length >= 2 &&
@@ -358,6 +379,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         const padTop = Math.round(tall * 0.3 + 6)
         const padBottom = Math.round(tall * 1.1 + 8)
         const box = root.getBoundingClientRect()
+        const k = zoomOf(root)
         // The optics follow the lens's own height, so they scale as it changes size.
         const unit = (mh.x / OPTION_UNITS) * s
         const swell = 1 + TRAVEL_H * p
@@ -412,7 +434,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           reflection: {
             height: tall,
             paint: (around, reach) => {
-              drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: root.offsetWidth + 2 * padX, height: root.offsetHeight + padTop + padBottom }, reach, {
+              drawAround(around, document.body, { left: box.left - padX * k, top: box.top - padTop * k, width: (root.offsetWidth + 2 * padX) * k, height: (root.offsetHeight + padTop + padBottom) * k }, reach, {
                 skip: (el) => el === canvas || el.hasAttribute('data-glass-skip'),
                 onStale: () => {
                   view.dirty = true
@@ -421,8 +443,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
               })
             },
           },
-          screenX: box.left + mx.x,
-          screenY: box.top + my.x,
+          screenX: box.left + mx.x * k,
+          screenY: box.top + my.x * k,
         }
       },
       // The flat highlight hides only once the lens has drawn its first frame.
@@ -445,6 +467,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       const hl = root.querySelector<HTMLElement>('[data-glass-highlight]')
       const el = hl?.parentElement
       if (!hl || !el) return null
+      const k = zoomOf(root)
       const a = root.getBoundingClientRect()
       const b = el.getBoundingClientRect()
       if (b.width < 2 || b.height < 2) return null
@@ -457,11 +480,11 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       const st = getComputedStyle(el)
       if (!active) selectedColor = st.color
       // The corners the highlight shows: its own, or its option's when the option clips it.
-      let r = cornerOf(hl, b.width, b.height)
-      if (st.overflowX !== 'visible' || st.overflowY !== 'visible') r = Math.max(r, cornerOf(el, b.width, b.height))
-      const w = b.width
-      const h = b.height
-      return { x: b.left - a.left + w / 2, y: b.top - a.top + h / 2, w, h, r: r >= Math.min(w, h) / 2 - 0.5 ? null : r }
+      const w = b.width / k
+      const h = b.height / k
+      let r = cornerOf(hl, w, h)
+      if (st.overflowX !== 'visible' || st.overflowY !== 'visible') r = Math.max(r, cornerOf(el, w, h))
+      return { x: (b.left - a.left) / k + w / 2, y: (b.top - a.top) / k + h / 2, w, h, r: r >= Math.min(w, h) / 2 - 0.5 ? null : r }
     }
     const sync = (slide: boolean) => {
       const keepColor = selectedColor
@@ -500,8 +523,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     let downX = 0
     let downY = 0
     let moved = false
-    const localX = (e: PointerEvent) => e.clientX - root.getBoundingClientRect().left
-    const localY = (e: PointerEvent) => e.clientY - root.getBoundingClientRect().top
+    const localX = (e: PointerEvent) => (e.clientX - root.getBoundingClientRect().left) / zoomOf(root)
+    const localY = (e: PointerEvent) => (e.clientY - root.getBoundingClientRect().top) / zoomOf(root)
     // Glass appears under a press held on another option: it grows out of the press, already
     // clear, while the selected highlight fades. Nothing is chosen until the press is let go.
     const appear = () => {

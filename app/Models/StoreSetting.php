@@ -11,7 +11,7 @@ class StoreSetting extends Model
 
     protected function casts(): array
     {
-        return ['is_open' => 'boolean', 'mode_perbaikan' => 'boolean'];
+        return ['is_open' => 'boolean', 'mode_perbaikan' => 'boolean', 'bg_beat' => 'boolean'];
     }
 
     public static function current(): self

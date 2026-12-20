@@ -4,8 +4,8 @@ import { GlassTabs } from '@/Components/liquid-glass/glass-tabs';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import PromptDialog from '@/Components/PromptDialog';
 import { Head, router } from '@inertiajs/react';
-import { CheckCircle2, ChevronDown, Clock, ReceiptText, Search, Truck, Wallet } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, ChevronDown, Clock, ReceiptText, Search, Truck, XCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 const rupiah = (n) => 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
 const status = {
@@ -16,17 +16,18 @@ const status = {
 const flow = ['menunggu_pembayaran', 'menunggu_konfirmasi', 'diproses', 'dikirim', 'selesai'];
 const flowLabel = ['Dibuat', 'Konfirmasi', 'Diproses', 'Dikirim', 'Selesai'];
 const dead = ['ditolak', 'dibatalkan', 'dalam_sengketa'];
-const tabs = [['semua', 'Semua'], ['menunggu_pembayaran', 'Belum dibayar'], ['menunggu_konfirmasi', 'Konfirmasi'], ['diproses', 'Diproses'], ['dikirim', 'Dikirim'], ['selesai', 'Selesai'], ['batal', 'Batal']];
-
-function Countdown({ to }) {
-    const [left, setLeft] = useState(() => new Date(to) - Date.now());
-    useEffect(() => { const t = setInterval(() => setLeft(new Date(to) - Date.now()), 1000); return () => clearInterval(t); }, [to]);
-    if (left <= 0) return <span className="count">waktu habis</span>;
-    const s = Math.floor(left / 1000);
-    return <span className="count">{String(Math.floor(s / 60)).padStart(2, '0')}:{String(s % 60).padStart(2, '0')}</span>;
-}
+const tabs = [['semua', 'Semua'], ['menunggu_konfirmasi', 'Konfirmasi'], ['diproses', 'Diproses'], ['dikirim', 'Dikirim'], ['selesai', 'Selesai'], ['ditolak', 'Ditolak'], ['batal', 'Batal']];
 
 const post = (url, data = {}, opts = {}) => router.post(url, data, { preserveScroll: true, ...opts });
+
+// QRIS lewat /media (Laravel), dengan tombol muat ulang jika gagal dimuat.
+function QrisImage({ src }) {
+    const [tries, setTries] = useState(0);
+    const [failed, setFailed] = useState(false);
+    if (!src) return <p className="muted mt-3">QRIS toko belum diatur Dev.</p>;
+    if (failed) return <p className="muted mt-3">QRIS gagal dimuat. <button type="button" className="link" onClick={() => { setFailed(false); setTries((n) => n + 1); }}>Muat ulang</button></p>;
+    return <img className="qris mt-3" src={tries ? `${src}?r=${tries}` : src} alt="QRIS toko" onError={() => setFailed(true)} />;
+}
 
 function Proofs({ o }) {
     if (!o.bukti.length) return null;
@@ -76,10 +77,10 @@ function Actions({ o, asDev, qris }) {
 
     return (
         <div>
-            {['menunggu_pembayaran', 'ditolak'].includes(o.status) && (
+            {o.status === 'ditolak' && (
                 <div className="mt-3">
                     {o.alasan_tolak && <p className="note" style={{ background: 'var(--danger-bg)', borderColor: 'var(--danger-border)', color: 'var(--danger)' }}>Ditolak: {o.alasan_tolak}</p>}
-                    {qris ? <img className="qris mt-3" src={qris} alt="QRIS toko" /> : <p className="muted mt-3">QRIS toko belum diatur Dev.</p>}
+                    <QrisImage src={qris} />
                     <p className="muted mt-2">Bayar tepat <strong>{rupiah(o.total)}</strong> (sudah termasuk kode unik).</p>
                     {o.upload_sisa > 0 ? (
                         <form className="actions mt-3" onSubmit={(e) => { e.preventDefault(); file && post(route('orders.bukti', o.id), { bukti: file }, { forceFormData: true }); }}>
@@ -115,10 +116,7 @@ function Row({ o, i, asDev, qris }) {
                 <div><p className="mono">{o.kode}</p><p className="muted">{new Date(o.dibuat).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</p></div>
                 <div className="truncate">{asDev ? `@${o.pembeli}` : o.ringkasan}</div>
                 <div className="total">{rupiah(o.total)}</div>
-                <div>
-                    <span className={`badge t-${tone}`}>{label}</span>
-                    {o.status === 'menunggu_pembayaran' && o.batas_bayar && <p className="muted mt-1">Sisa <Countdown to={o.batas_bayar} /></p>}
-                </div>
+                <div><span className={`badge t-${tone}`}>{label}</span></div>
                 <ChevronDown className="chev" size={18} />
             </button>
             <div className="detail"><div><div className="detail-in">
@@ -152,11 +150,11 @@ export default function Index({ orders, asDev, qris }) {
     const count = (...s) => orders.filter((o) => s.includes(o.status)).length;
 
     const shown = useMemo(() => orders.filter((o) =>
-        (tab === 'semua' || o.status === tab || (tab === 'batal' && dead.includes(o.status))) &&
+        (tab === 'semua' || o.status === tab || (tab === 'batal' && ['dibatalkan', 'dalam_sengketa'].includes(o.status))) &&
         o.kode.toLowerCase().includes(q.toLowerCase())), [orders, tab, q]);
 
     const stats = [
-        [asDev ? 'Menunggu bayar' : 'Belum dibayar', count('menunggu_pembayaran'), 'warning', Wallet, 'menunggu_pembayaran'],
+        ['Ditolak', count('ditolak'), 'danger', XCircle, 'ditolak'],
         ['Menunggu konfirmasi', count('menunggu_konfirmasi'), 'info', Clock, 'menunggu_konfirmasi'],
         ['Diproses', count('diproses'), 'primary', Truck, 'diproses'],
         ['Selesai', count('selesai'), 'success', CheckCircle2, 'selesai'],

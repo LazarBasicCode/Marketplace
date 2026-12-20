@@ -10,6 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -26,6 +28,12 @@ class SettingsController extends Controller
             'account' => $user->only(['nama', 'username', 'email', 'no_wa', 'ig', 'tiktok', 'discord']),
             'devTools' => $dev ? [
                 'maintenance' => (bool) StoreSetting::current()->mode_perbaikan,
+                'background' => [
+                    'image' => \App\Support\Media::url(StoreSetting::current()->bg_image),
+                    'lagu' => \App\Support\Media::url(StoreSetting::current()->bg_lagu),
+                    'lagu_nama' => StoreSetting::current()->bg_lagu_nama,
+                    'beat' => (bool) StoreSetting::current()->bg_beat,
+                ],
                 'announcement' => ['judul' => $ann?->judul ?? '', 'isi' => $ann?->isi ?? '', 'aktif' => $ann?->is_active ?? true],
             ] : null,
             'sessions' => DB::table('sessions')->where('user_id', $user->id)->count(),
@@ -98,9 +106,32 @@ class SettingsController extends Controller
             'judul' => ['nullable', 'string', 'max:120'],
             'isi' => ['nullable', 'string', 'max:1000'],
             'aktif' => ['boolean'],
+            'background' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            // Maks 5 menit: dicek di browser saat memilih berkas; di server dibatasi ukuran 12 MB (~5 menit pada 320 kbps).
+            'lagu' => ['nullable', 'file', 'mimes:mp3,wav,ogg,m4a,aac,mpga', 'max:12288'],
+            'hapus_background' => ['boolean'],
+            'hapus_lagu' => ['boolean'],
+            'bg_beat' => ['boolean'],
         ]);
 
-        StoreSetting::current()->update(['mode_perbaikan' => $data['maintenance'] ?? false]);
+        $s = StoreSetting::current();
+        $disk = Storage::disk('public');
+        $bg = ['mode_perbaikan' => $data['maintenance'] ?? false, 'bg_beat' => $data['bg_beat'] ?? true];
+        if ($request->hasFile('background') || ! empty($data['hapus_background'])) {
+            if ($s->bg_image) {
+                $disk->delete($s->bg_image);
+            }
+            $bg['bg_image'] = $request->hasFile('background') ? $request->file('background')->store('bg', 'public') : null;
+        }
+        if ($request->hasFile('lagu') || ! empty($data['hapus_lagu'])) {
+            if ($s->bg_lagu) {
+                $disk->delete($s->bg_lagu);
+            }
+            $file = $request->file('lagu');
+            $bg['bg_lagu'] = $file?->store('musik', 'public');
+            $bg['bg_lagu_nama'] = $file ? Str::limit($file->getClientOriginalName(), 80, '') : null;
+        }
+        $s->update($bg);
         Cache::forget('store.maintenance');
 
         if (filled($data['judul'] ?? null) && filled($data['isi'] ?? null)) {

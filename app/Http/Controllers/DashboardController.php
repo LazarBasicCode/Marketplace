@@ -39,7 +39,7 @@ class DashboardController extends Controller
         if ($user && ! $user->isDev()) {
             $own = Order::where('pembeli_id', $user->id);
             $stats = [
-                ['Belum dibayar', (clone $own)->where('status', 'menunggu_pembayaran')->count(), 'warning', 'wallet'],
+                ['Perlu upload ulang', (clone $own)->where('status', 'ditolak')->count(), 'warning', 'wallet'],
                 ['Menunggu konfirmasi', (clone $own)->where('status', 'menunggu_konfirmasi')->count(), 'info', 'clock'],
                 ['Diproses / dikirim', (clone $own)->whereIn('status', ['diproses', 'dikirim'])->count(), 'primary', 'truck'],
                 ['Selesai', (clone $own)->where('status', 'selesai')->count(), 'success', 'check'],

@@ -20,7 +20,7 @@ class StoreSettingController extends Controller
                 'nama_toko' => $s->nama_toko, 'deskripsi' => $s->deskripsi, 'is_open' => $s->is_open,
                 'jam_operasional' => $s->jam_operasional, 'catatan_otomatis' => $s->catatan_otomatis,
                 'kontak_wa' => $s->kontak_wa, 'kontak_discord' => $s->kontak_discord,
-                'qris_url' => $s->qris_image ? Storage::url($s->qris_image) : null, 'nama_qris' => $s->nama_qris,
+                'qris_url' => \App\Support\Media::url($s->qris_image), 'nama_qris' => $s->nama_qris,
             ],
         ]);
     }

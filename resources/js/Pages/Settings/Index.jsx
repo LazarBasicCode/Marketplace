@@ -8,6 +8,18 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Bell, Laptop, Moon, Palette, ShieldCheck, Sun, User, Globe } from 'lucide-react';
 import { useState } from 'react';
 
+const MAX_LAGU_DETIK = 300;
+
+// Cek durasi di browser sebelum diunggah (server membatasi ukuran berkas 12 MB).
+const durasi = (file) => new Promise((ok, no) => {
+    const url = URL.createObjectURL(file);
+    const a = new Audio();
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => { URL.revokeObjectURL(url); ok(a.duration); };
+    a.onerror = () => { URL.revokeObjectURL(url); no(new Error('Berkas audio tidak bisa dibaca.')); };
+    a.src = url;
+});
+
 function Toggle({ checked, onChange, label, hint }) {
     return (
         <label className="toggle">
@@ -132,10 +144,53 @@ function Security({ sessions }) {
 }
 
 function Website({ tools }) {
-    const { data, setData, post, processing } = useForm({ maintenance: tools.maintenance, ...tools.announcement });
+    const bg = tools.background;
+    const { data, setData, post, processing } = useForm({
+        maintenance: tools.maintenance, ...tools.announcement,
+        background: null, lagu: null, hapus_background: false, hapus_lagu: false, bg_beat: bg.beat,
+    });
+    const [fileKey, setFileKey] = useState(0);
+    const [laguErr, setLaguErr] = useState('');
+    const [preview, setPreview] = useState(null);
+    const pickBg = (f) => { setData('background', f); setPreview(f ? URL.createObjectURL(f) : null); if (f) setData('hapus_background', false); };
+    const pickLagu = async (f) => {
+        setLaguErr('');
+        if (!f) return setData('lagu', null);
+        try {
+            const d = await durasi(f);
+            if (d > MAX_LAGU_DETIK) { setLaguErr(`Lagu terlalu panjang (${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}). Maksimal 5 menit.`); setFileKey((k) => k + 1); return setData('lagu', null); }
+        } catch (e) { setLaguErr(e.message); setFileKey((k) => k + 1); return setData('lagu', null); }
+        setData((p) => ({ ...p, lagu: f, hapus_lagu: false }));
+    };
+    const save = (e) => {
+        e.preventDefault();
+        post(route('settings.website'), {
+            preserveScroll: true, forceFormData: true,
+            onSuccess: () => { setData((p) => ({ ...p, background: null, lagu: null, hapus_background: false, hapus_lagu: false })); setPreview(null); setFileKey((k) => k + 1); },
+        });
+    };
     return (
-        <form className="card panel form-grid" onSubmit={(e) => { e.preventDefault(); post(route('settings.website'), { preserveScroll: true }); }}>
+        <form className="card panel form-grid" onSubmit={save}>
             <h3 className="span2">Website</h3>
+            <div className="span2 bgset">
+                <p className="font-semibold">Latar halaman</p>
+                <p className="muted">Gambar dan lagu tampil untuk semua pengunjung. Beat lagu bergerak di bawah navbar, tetap di belakang konten.</p>
+                <label className="f mt-3"><span>Gambar latar (JPG, PNG, WebP, maks 5 MB)</span>
+                    <input key={'bg' + fileKey} className="ctl" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => pickBg(e.target.files[0] ?? null)} /></label>
+                {(preview || (bg.image && !data.hapus_background)) && <img className="bgset-img" src={preview ?? bg.image} alt="Gambar latar saat ini" />}
+                {bg.image && !preview && <label className="fld-check mt-2"><input type="checkbox" checked={data.hapus_background} onChange={(e) => setData('hapus_background', e.target.checked)} /> Hapus gambar latar</label>}
+
+                <label className="f mt-3"><span>Lagu latar (MP3, WAV, OGG, M4A, maks 5 menit, diputar berulang)</span>
+                    <input key={'lg' + fileKey} className="ctl" type="file" accept="audio/*" onChange={(e) => pickLagu(e.target.files[0] ?? null)} /></label>
+                {laguErr && <p className="auth-error">{laguErr}</p>}
+                {data.lagu && <p className="muted mt-2">Dipilih: {data.lagu.name}</p>}
+                {bg.lagu && !data.lagu && <>
+                    <p className="muted mt-2">Lagu saat ini: {bg.lagu_nama || 'tanpa nama'}</p>
+                    <label className="fld-check mt-2"><input type="checkbox" checked={data.hapus_lagu} onChange={(e) => setData('hapus_lagu', e.target.checked)} /> Hapus lagu</label>
+                </>}
+                <div className="mt-3"><Toggle label="Efek beat" hint="Batang visualizer bergerak mengikuti beat lagu." checked={data.bg_beat} onChange={(v) => setData('bg_beat', v)} /></div>
+                <p className="muted mt-2">Browser memutar musik setelah pengunjung menyentuh halaman sekali; mereka bisa mematikannya lewat tombol suara di pojok kiri bawah.</p>
+            </div>
             <div className="span2"><Toggle label="Mode perbaikan" hint="Pengunjung dan pembeli melihat halaman perbaikan. Hanya Dev yang bisa masuk." checked={data.maintenance} onChange={(v) => setData('maintenance', v)} /></div>
             <label className="f span2"><span>Judul pengumuman</span><input className="ctl" value={data.judul} onChange={(e) => setData('judul', e.target.value)} placeholder="Kosongkan untuk menonaktifkan" /></label>
             <label className="f span2"><span>Isi pengumuman</span><textarea className="ctl" rows={3} value={data.isi} onChange={(e) => setData('isi', e.target.value)} /></label>

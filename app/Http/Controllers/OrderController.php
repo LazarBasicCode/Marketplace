@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\StoreSetting;
 use App\Support\Audit;
+use App\Support\Media;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -29,6 +30,8 @@ class OrderController extends Controller
         $orders = Order::query()
             ->with(['items', 'pembeli:id,nama,username', 'payments'])
             ->when(! $asDev, fn ($q) => $q->where('pembeli_id', $user->id))
+            // Pesanan baru masuk daftar setelah bukti bayar dikirim lewat modal pembayaran.
+            ->where('status', '!=', 'menunggu_pembayaran')
             ->latest()->limit(100)->get()
             ->map(function (Order $o) use ($asDev) {
                 $reveal = $asDev || in_array($o->status, ['dikirim', 'selesai'], true);
@@ -61,7 +64,7 @@ class OrderController extends Controller
         return Inertia::render('Orders/Index', [
             'orders' => $orders,
             'asDev' => $asDev,
-            'qris' => $store->qris_image ? Storage::url($store->qris_image) : null,
+            'qris' => Media::url($store->qris_image),
         ]);
     }
 
@@ -79,6 +82,11 @@ class OrderController extends Controller
         $store = StoreSetting::current();
         if (! $store->is_open) {
             return back()->with('error', 'Toko sedang tutup.');
+        }
+
+        self::expireFor($request->user()->id);
+        if (self::pendingFor($request->user()->id)) {
+            return back()->with('error', 'Selesaikan atau batalkan pembayaran yang sedang berjalan dulu.');
         }
 
         $order = DB::transaction(function () use ($data, $request, $store) {
@@ -136,7 +144,41 @@ class OrderController extends Controller
             return $order;
         });
 
-        return redirect()->route('orders.index')->with('status', "Pesanan {$order->kode_pesanan} dibuat. Bayar dalam 1 jam.");
+        // Modal pembayaran (QRIS + batas waktu + kirim bukti) terbuka lewat props `checkout`.
+        // Pesanan belum tampil di daftar Pesanan sampai bukti bayar dikirim.
+        return back();
+    }
+
+    // Pesanan milik pembeli yang masih menunggu bukti bayar pertama (belum tampil di daftar Pesanan).
+    public static function pendingFor(int $userId): ?Order
+    {
+        return Order::with('items')->where('pembeli_id', $userId)
+            ->where('status', 'menunggu_pembayaran')->where('jumlah_upload_bukti', 0)
+            ->where('batas_bayar', '>', now())->latest()->first();
+    }
+
+    // Batalkan pesanan milik pembeli yang lewat batas bayar tanpa bukti, dan kembalikan stoknya.
+    public static function expireFor(int $userId): void
+    {
+        Order::with('items')->where('pembeli_id', $userId)->where('status', 'menunggu_pembayaran')
+            ->where('jumlah_upload_bukti', 0)->where('batas_bayar', '<=', now())->get()
+            ->each(fn (Order $o) => self::cancelAndRestock($o));
+    }
+
+    public static function checkoutPayload(Order $o): array
+    {
+        return [
+            'id' => $o->id,
+            'kode' => $o->kode_pesanan,
+            'subtotal' => $o->subtotal,
+            'kode_unik' => $o->kode_unik,
+            'total' => $o->total,
+            'batas_bayar' => $o->batas_bayar?->toIso8601String(),
+            'upload_sisa' => max(0, 3 - $o->jumlah_upload_bukti),
+            'qris' => Media::url(StoreSetting::current()->qris_image),
+            'nama_qris' => StoreSetting::current()->nama_qris,
+            'items' => $o->items->map(fn ($i) => ['id' => $i->id, 'nama' => $i->nama_item, 'jumlah' => $i->jumlah, 'harga' => $i->harga_satuan])->values(),
+        ];
     }
 
     public function bukti(Request $request, Order $order)
@@ -144,6 +186,12 @@ class OrderController extends Controller
         abort_unless($order->pembeli_id === $request->user()->id, 403);
         $request->validate(['bukti' => ['required', 'image', 'max:3072']]);
 
+        $first = $order->status === 'menunggu_pembayaran';
+        if ($first && (int) $order->jumlah_upload_bukti === 0 && $order->batas_bayar?->isPast()) {
+            self::cancelAndRestock($order);
+
+            return back()->with('error', 'Waktu pembayaran habis, pesanan dibatalkan.');
+        }
         if (! in_array($order->status, ['menunggu_pembayaran', 'ditolak'], true)) {
             return back()->with('error', 'Pesanan ini tidak bisa menerima bukti bayar.');
         }
@@ -155,7 +203,10 @@ class OrderController extends Controller
         Payment::create(['order_id' => $order->id, 'bukti_bayar' => $path]);
         $order->update(['status' => 'menunggu_konfirmasi', 'jumlah_upload_bukti' => $order->jumlah_upload_bukti + 1]);
 
-        return back()->with('status', 'Bukti bayar terkirim. Menunggu konfirmasi Dev.');
+        $msg = 'Bukti bayar terkirim. Menunggu konfirmasi Dev.';
+
+        // Bukti pertama dari modal pembayaran: pesanan baru sekarang masuk ke halaman Pesanan.
+        return $first ? redirect()->route('orders.index')->with('status', $msg) : back()->with('status', $msg);
     }
 
     // Bukti bayar hanya untuk pembeli pemilik pesanan dan Dev.
