@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 // public/storage belum dibuat atau server web menolaknya (403).
 class MediaController extends Controller
 {
-    private const DIRS = ['items', 'qris', 'bg', 'musik'];
+    private const DIRS = ['items', 'qris', 'bg', 'musik', 'bot'];
 
     public function show(Request $request, string $dir, string $file)
     {
@@ -17,12 +17,14 @@ class MediaController extends Controller
         // QRIS toko hanya untuk yang sudah login (pembeli yang membayar dan Dev).
         abort_if($dir === 'qris' && ! $request->user(), 403);
 
+        abort_if($dir === 'bot' && ! $request->user()?->isDev(), 403);
+
         $path = $dir.'/'.basename($file);
         $disk = Storage::disk('public');
         abort_unless($disk->exists($path), 404);
 
         return response()->file($disk->path($path), [
-            'Cache-Control' => ($dir === 'qris' ? 'private' : 'public').', max-age=3600',
+            'Cache-Control' => (in_array($dir, ['qris', 'bot'], true) ? 'private' : 'public').', max-age=3600',
         ]);
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\BackupController;
+use App\Http\Controllers\BotController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
@@ -20,6 +21,9 @@ Route::get('/dashboard', fn () => redirect()->route('dashboard'));
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/kontak', [ContactController::class, 'index'])->name('contact.index');
 Route::get('/media/{dir}/{file}', [MediaController::class, 'show'])->where('file', '[A-Za-z0-9._-]+')->name('media.show');
+
+// Dipanggil wa-service, diamankan dengan token.
+Route::post('/wa/inbound', \App\Http\Controllers\WaInboundController::class)->middleware('throttle:60,1');
 
 // Login wajib (middleware role juga memblokir akun blacklist).
 Route::middleware('role:pembeli,dev')->group(function () {
@@ -68,6 +72,13 @@ Route::middleware('role:dev')->group(function () {
     Route::post('/settings/website', [SettingsController::class, 'website'])->name('settings.website');
     Route::get('/pengaturan-toko', [StoreSettingController::class, 'edit'])->name('store.edit');
     Route::post('/pengaturan-toko', [StoreSettingController::class, 'update'])->name('store.update');
+
+    Route::get('/dev/sender', [BotController::class, 'index'])->name('dev.sender');
+    Route::get('/dev/sender/status', [BotController::class, 'status'])->name('dev.sender.status');
+    Route::post('/dev/sender/pair', [BotController::class, 'pair'])->middleware('throttle:5,1')->name('dev.sender.pair');
+    Route::post('/dev/sender/logout', [BotController::class, 'logout'])->name('dev.sender.logout');
+    Route::post('/dev/sender/test', [BotController::class, 'test'])->middleware('throttle:10,1')->name('dev.sender.test');
+    Route::post('/dev/bot', [BotController::class, 'update'])->name('dev.bot.update');
 
     Route::get('/backup', [BackupController::class, 'index'])->name('backup.index');
     Route::post('/backup', [BackupController::class, 'store'])->name('backup.store');

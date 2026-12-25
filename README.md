@@ -1,58 +1,138 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<div align="center">
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f0c29,50:7b2ff7,100:f107a3&height=200&section=header" width="100%" alt="">
 
-## About Laravel
+# Item Store
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+### Toko item digital dengan pembayaran QRIS dan bot WhatsApp
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+<img src="https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel">
+<img src="https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React">
+<img src="https://img.shields.io/badge/Inertia-2-9553E9?style=for-the-badge&logo=inertia&logoColor=white" alt="Inertia">
+<img src="https://img.shields.io/badge/Tailwind-4-0EA5E9?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind">
+<img src="https://img.shields.io/badge/WhatsApp-Bot-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp">
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+[✨ Fitur](#fitur) · [🚀 Menjalankan](#menjalankan-development) · [🤖 Bot](#bot-whatsapp) · [🔐 Keamanan](#keamanan)
 
-## Learning Laravel
+</div>
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+---
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Alur pesanan
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```mermaid
+flowchart LR
+    A[🛒 Checkout] --> B[📤 Upload bukti]
+    B --> C{Admin cek}
+    C -->|Terima| D[📦 Diproses]
+    C -->|Tolak| B
+    D --> E[🚚 Dikirim]
+    E --> F[✅ Selesai]
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Admin dan pembeli mendapat notifikasi WhatsApp di tiap tahap penting.
 
-## Contributing
+## Fitur
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+**Pembeli**
+- Daftar dan login, katalog produk, keranjang, checkout
+- Upload bukti bayar, riwayat dan status pesanan
+- Laporan atau kontak toko, pengaturan profil, tampilan, dan perangkat
 
-## Code of Conduct
+**Admin (role `dev`)**
+- Kelola produk dan akun (blacklist)
+- Terima, tolak, dan kirim pesanan
+- Pengaturan toko, QRIS, background, musik, pengumuman, mode perbaikan
+- Backup dan pemulihan data
+- Menu **Sender** dan pengaturan **Bot WA**
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Kebutuhan
 
-## Security Vulnerabilities
+- PHP 8.3+ dan Composer
+- Node.js 20.19+
+- SQLite (bawaan) atau database lain yang didukung Laravel
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Menjalankan (development)
 
-## License
+```bash
+node start.mjs
+php artisan db:seed   # sekali saja, di terminal lain, untuk database kosong
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+`start.mjs` memasang paket yang belum ada, menyiapkan `.env`, menjalankan migrasi, lalu menyalakan Laravel, Vite, dan sender. Buka <http://localhost:8000>.
+
+Untuk pembatalan otomatis pesanan yang lewat batas bayar dan penyelesaian otomatis pesanan, jalankan juga:
+
+```bash
+php artisan schedule:work
+```
+
+Akun admin dari seeder: `dev@itemstore.test` / `password123`. **Segera ganti password ini.**
+
+## Bot WhatsApp
+
+1. Login sebagai admin, buka menu **Sender**, lalu scan QR atau minta kode pairing.
+2. Di **Settings → Bot WA**, centang notifikasi dan isi **Nomor Dev** (harus beda dari nomor sender).
+3. Pembeli mengisi **No. WhatsApp** di profil agar menerima notifikasi.
+
+| Perintah | Untuk | Fungsi |
+|---|---|---|
+| `.menu` | Semua | Daftar perintah |
+| `.produk` | Semua | Daftar produk |
+| `.beli ID` | Semua | Arahkan ke chat admin (belum membuat pesanan) |
+| `.toko` | Semua | Status dan kontak toko |
+| `.pesanan` | Semua | Status pesanan milik nomor tersebut |
+| `.ping` | Semua | Cek bot |
+| `.terima KODE` | Admin | Terima pembayaran |
+| `.tolak KODE alasan` | Admin | Tolak pembayaran |
+| `.kirim KODE data` | Admin | Kirim item ke pembeli |
+| `.antrian`, `.stats` | Admin | Antrean konfirmasi dan ringkasan |
+| `.listproduk` | Admin | Produk beserta ID |
+| `.tambah nama \| harga \| stok \| deskripsi` | Admin | Tambah produk |
+| `.edit ID \| kolom \| nilai` | Admin | Ubah produk |
+
+### Menambah perintah
+
+Buat satu file di `app/Bot/plugins/user/` atau `app/Bot/plugins/admin/`. Nama file menjadi nama perintah.
+
+```php
+<?php
+
+return [
+    'info' => 'Cek jam',
+    'run' => fn () => 'Sekarang jam '.now('Asia/Jakarta')->format('H:i').' WIB',
+];
+```
+
+Perintah otomatis muncul di `.menu`. Tambahkan `'format' => 'ID'` jika perintah butuh ketikan tambahan.
+
+## Struktur penting
+
+| Lokasi | Isi |
+|---|---|
+| `app/Bot/` | Plugin perintah bot |
+| `app/Support/OrderActions.php` | Aturan terima, tolak, kirim (website dan bot) |
+| `app/Support/WaSender.php` | Susunan notifikasi WhatsApp |
+| `wa-service/server.js` | Koneksi WhatsApp dan tampilan pesan |
+| `resources/js/Pages/` | Halaman website |
+
+## Keamanan
+
+- Jangan commit `.env`, `database/*.sqlite`, isi `storage/app/`, atau `wa-service/session/`.
+- `wa-service` hanya mendengarkan di `127.0.0.1` dan memakai `WA_SERVICE_TOKEN`. Jangan dibuka ke internet.
+- Bot memakai library WhatsApp tidak resmi, sehingga nomor bisa diblokir. Pakai nomor cadangan.
+- Periksa mutasi rekening sebelum menerima pembayaran.
+
+## Production
+
+`start.mjs` hanya untuk development. Di server: set `APP_ENV=production`, `APP_DEBUG=false`, dan `APP_URL` ke domain asli, jalankan `npm run build`, pakai web server (Nginx atau Apache) dengan HTTPS, jalankan `wa-service` dengan PM2, dan pasang cron untuk `php artisan schedule:run` setiap menit.
+
+---
+
+<div align="center">
+
+<sub>Dibuat dengan 💜 memakai Laravel dan React</sub>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:f107a3,50:7b2ff7,100:0f0c29&height=100&section=footer" width="100%" alt="">
+
+</div>

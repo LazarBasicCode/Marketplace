@@ -45,7 +45,7 @@ function Proofs({ o }) {
 function Actions({ o, asDev, qris }) {
     const [file, setFile] = useState(null);
     const [reject, setReject] = useState(false);
-    const [kirim, setKirim] = useState({});
+    const [kirim, setKirim] = useState('');
     const [cancel, setCancel] = useState(false);
 
     if (asDev) {
@@ -62,12 +62,9 @@ function Actions({ o, asDev, qris }) {
                     </div>
                 )}
                 {o.status === 'diproses' && (
-                    <form className="mt-3" onSubmit={(e) => { e.preventDefault(); post(route('orders.kirim', o.id), { catatan: kirim }); }}>
-                        {o.items.map((it) => (
-                            <label key={it.id} className="f mt-2"><span>Kode / link / bukti kirim untuk {it.nama}</span>
-                                <textarea className="ctl" rows={2} required value={kirim[it.id] ?? ''} onChange={(e) => setKirim({ ...kirim, [it.id]: e.target.value })} />
-                            </label>
-                        ))}
+                    <form className="mt-3" onSubmit={(e) => { e.preventDefault(); post(route('orders.kirim', o.id), { pesan: kirim }); }}>
+                        <label className="f mt-2"><span>Data pesanan untuk pembeli (kode, link, atau akun)</span>
+                            <textarea className="ctl" rows={4} required value={kirim} onChange={(e) => setKirim(e.target.value)} /></label>
                         <button className="sbtn primary mt-3">Tandai dikirim</button>
                     </form>
                 )}

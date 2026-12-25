@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         'role' => \App\Http\Middleware\CheckRoleAndStatus::class,
         ]);
 
-        //
+        $middleware->validateCsrfTokens(except: ['wa/inbound']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

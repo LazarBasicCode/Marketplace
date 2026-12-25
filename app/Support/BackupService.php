@@ -31,6 +31,7 @@ class BackupService
         'announcements' => 'Pengumuman',
         'activity_logs' => 'Log aktivitas',
         'user_settings' => 'Pengaturan user',
+        'bot_settings' => 'Pengaturan bot WA',
     ];
 
     private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;

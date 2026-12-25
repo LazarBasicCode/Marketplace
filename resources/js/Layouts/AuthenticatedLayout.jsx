@@ -8,7 +8,7 @@ import { applyPrefs, fromServer, hasLocalPrefs, setPrefs } from '@/lib/prefs';
 import { sfx } from '@/lib/sound';
 import { router, usePage } from '@inertiajs/react';
 import {
-    Database, LayoutDashboard, LogIn, LogOut, MessageCircle, Package, ReceiptText,
+    Database, LayoutDashboard, LogIn, LogOut, MessageCircle, Package, ReceiptText, Send,
     Settings, ShoppingCart, SlidersHorizontal, Store, Users, Wallet,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -30,6 +30,7 @@ function buildMenu(role, cartCount = 0) {
             { value: 'pesanan', label: 'Transaksi', icon: <Wallet />, href: route('orders.index'), match: 'orders.*' },
             { value: 'akun', label: 'Kelola Akun', icon: <Users />, href: route('accounts.index'), match: 'accounts.*' },
             { value: 'toko', label: 'Pengaturan Toko', icon: <SlidersHorizontal />, href: route('store.edit'), match: 'store.*' },
+            { value: 'sender', label: 'Sender', icon: <Send />, href: route('dev.sender'), match: 'dev.*' },
             { value: 'backup', label: 'Backup', icon: <Database />, href: route('backup.index'), match: 'backup.*' },
             { value: 'settings', label: 'Settings', icon: <Settings />, href: route('profile.edit'), match: 'profile.*', divided: true },
             contact,

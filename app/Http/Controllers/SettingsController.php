@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Announcement;
+use App\Models\BotSetting;
 use App\Models\StoreSetting;
 use App\Models\UserSetting;
 use App\Support\Audit;
@@ -37,8 +38,21 @@ class SettingsController extends Controller
                 ],
                 'announcement' => ['judul' => $ann?->judul ?? '', 'isi' => $ann?->isi ?? '', 'aktif' => $ann?->is_active ?? true],
             ] : null,
+            'bot' => $dev ? self::botProps() : null,
             'sessions' => DB::table('sessions')->where('user_id', $user->id)->count(),
         ]);
+    }
+
+    private static function botProps(): array
+    {
+        $bot = BotSetting::current();
+
+        return [
+            ...$bot->only(['nama_bot', 'footer', 'nomor_dev', 'notif_aktif', 'kirim_gambar', 'kirim_audio', 'balas_perintah', 'tolak_telepon']),
+            'gambar' => \App\Support\Media::url($bot->gambar),
+            'audio' => \App\Support\Media::url($bot->audio),
+            'templates' => collect(BotSetting::TEMPLATES)->map(fn ($v, $k) => $bot->template($k))->all(),
+        ];
     }
 
     public function profile(Request $request)

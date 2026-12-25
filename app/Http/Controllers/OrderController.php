@@ -9,6 +9,8 @@ use App\Models\Payment;
 use App\Models\StoreSetting;
 use App\Support\Audit;
 use App\Support\Media;
+use App\Support\OrderActions;
+use App\Support\WaSender;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -144,6 +146,8 @@ class OrderController extends Controller
             return $order;
         });
 
+        WaSender::notifyOrder($order, 'pesanan_baru');
+
         // Modal pembayaran (QRIS + batas waktu + kirim bukti) terbuka lewat props `checkout`.
         // Pesanan belum tampil di daftar Pesanan sampai bukti bayar dikirim.
         return back();
@@ -203,6 +207,7 @@ class OrderController extends Controller
         Payment::create(['order_id' => $order->id, 'bukti_bayar' => $path]);
         $order->update(['status' => 'menunggu_konfirmasi', 'jumlah_upload_bukti' => $order->jumlah_upload_bukti + 1]);
 
+        WaSender::notifyOrder($order, 'bukti_masuk');
         $msg = 'Bukti bayar terkirim. Menunggu konfirmasi Dev.';
 
         // Bukti pertama dari modal pembayaran: pesanan baru sekarang masuk ke halaman Pesanan.
@@ -243,59 +248,29 @@ class OrderController extends Controller
 
     // ---- Aksi Dev ----
 
+    // Aturannya ada di App\Support\OrderActions, dipakai bersama bot.
     public function terima(Request $request, Order $order)
     {
-        if ($order->status !== 'menunggu_konfirmasi') {
-            return back()->with('error', 'Pesanan tidak sedang menunggu konfirmasi.');
-        }
-        DB::transaction(function () use ($order, $request) {
-            $order->payments()->where('status', 'menunggu')->update([
-                'status' => 'diterima', 'dikonfirmasi_oleh' => $request->user()->id, 'dikonfirmasi_pada' => now(),
-            ]);
-            $order->update(['status' => 'diproses']);
-        });
-        Audit::log($request->user(), 'pesanan.terima', $order->kode_pesanan);
-
-        return back()->with('status', 'Pembayaran diterima. Pesanan diproses.');
+        return $this->hasil(OrderActions::terima($order, $request->user()), 'Pembayaran diterima. Pesanan diproses.');
     }
 
     public function tolak(Request $request, Order $order)
     {
         $data = $request->validate(['alasan' => ['required', 'string', 'max:255']]);
-        if ($order->status !== 'menunggu_konfirmasi') {
-            return back()->with('error', 'Pesanan tidak sedang menunggu konfirmasi.');
-        }
-        DB::transaction(function () use ($order, $request, $data) {
-            $order->payments()->where('status', 'menunggu')->update([
-                'status' => 'ditolak', 'catatan' => $data['alasan'],
-                'dikonfirmasi_oleh' => $request->user()->id, 'dikonfirmasi_pada' => now(),
-            ]);
-            $order->update(['status' => 'ditolak']);
-        });
-        Audit::log($request->user(), 'pesanan.tolak', $order->kode_pesanan.': '.$data['alasan']);
 
-        return back()->with('status', 'Pembayaran ditolak. Pembeli bisa upload ulang.');
+        return $this->hasil(OrderActions::tolak($order, $request->user(), $data['alasan']), 'Pembayaran ditolak. Pembeli bisa upload ulang.');
     }
 
     public function kirim(Request $request, Order $order)
     {
-        $data = $request->validate([
-            'catatan' => ['required', 'array'],
-            'catatan.*' => ['required', 'string', 'max:2000'],
-        ], ['catatan.*.required' => 'Isi kode/link/bukti kirim untuk setiap item.']);
+        $data = $request->validate(['pesan' => ['required', 'string', 'max:2000']], ['pesan.required' => 'Isi data pesanan untuk pembeli.']);
 
-        if ($order->status !== 'diproses') {
-            return back()->with('error', 'Pesanan belum diproses.');
-        }
-        DB::transaction(function () use ($order, $data) {
-            foreach ($order->items as $i) {
-                $i->update(['catatan_dev' => $data['catatan'][$i->id] ?? null]);
-            }
-            $order->update(['status' => 'dikirim', 'dikirim_pada' => now(), 'selesai_otomatis_pada' => now()->addHours(48)]);
-        });
-        Audit::log($request->user(), 'pesanan.kirim', $order->kode_pesanan);
+        return $this->hasil(OrderActions::kirim($order, $request->user(), $data['pesan']), 'Pesanan ditandai dikirim.');
+    }
 
-        return back()->with('status', 'Pesanan ditandai dikirim.');
+    private function hasil(?string $error, string $sukses)
+    {
+        return $error ? back()->with('error', $error) : back()->with('status', $sukses);
     }
 
     public static function cancelAndRestock(Order $order): void

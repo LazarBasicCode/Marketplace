@@ -1,3 +1,4 @@
+import BotSettings from '@/Components/BotSettings';
 import PageTitle from '@/Components/PageTitle';
 import PromptDialog from '@/Components/PromptDialog';
 import { GlassTabs } from '@/Components/liquid-glass/glass-tabs';
@@ -5,7 +6,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { getPrefs, resetPrefs, setPrefs, toServer, usePrefs } from '@/lib/prefs';
 import { sfx } from '@/lib/sound';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Bell, Laptop, Moon, Palette, ShieldCheck, Sun, User, Globe } from 'lucide-react';
+import { Bell, Laptop, Moon, Palette, ShieldCheck, Sun, User, Globe, Bot } from 'lucide-react';
 import { useState } from 'react';
 
 const MAX_LAGU_DETIK = 300;
@@ -229,7 +230,7 @@ function Website({ tools }) {
     );
 }
 
-export default function Index({ account, devTools, sessions }) {
+export default function Index({ account, devTools, bot, sessions }) {
     const serverPrefs = usePage().props.prefs ?? {};
     const [tab, setTab] = useState('profil');
     // Simpan preferensi tampilan ke akun (tabel user_settings) setelah perubahan lokal diterapkan.
@@ -239,7 +240,7 @@ export default function Index({ account, devTools, sessions }) {
         { value: 'tampilan', label: 'Tampilan', icon: <Palette /> },
         { value: 'notif', label: 'Notifikasi', icon: <Bell /> },
         { value: 'aman', label: 'Keamanan', icon: <ShieldCheck /> },
-        ...(devTools ? [{ value: 'web', label: 'Website', icon: <Globe /> }] : []),
+        ...(devTools ? [{ value: 'web', label: 'Website', icon: <Globe /> }, { value: 'bot', label: 'Bot WA', icon: <Bot /> }] : []),
     ];
     return (
         <AuthenticatedLayout>
@@ -252,6 +253,7 @@ export default function Index({ account, devTools, sessions }) {
                 {tab === 'notif' && <Notifications prefs={serverPrefs} />}
                 {tab === 'aman' && <Security sessions={sessions} />}
                 {tab === 'web' && devTools && <Website tools={devTools} />}
+                {tab === 'bot' && bot && <BotSettings bot={bot} />}
             </div>
         </AuthenticatedLayout>
     );

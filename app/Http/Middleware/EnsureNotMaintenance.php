@@ -16,7 +16,7 @@ class EnsureNotMaintenance
     {
         $on = Cache::rememberForever('store.maintenance', fn () => (bool) StoreSetting::current()->mode_perbaikan);
 
-        if ($on && ! $request->user()?->isDev() && ! $request->is('login', 'logout', 'forgot-password', 'reset-password/*', 'up')) {
+        if ($on && ! $request->user()?->isDev() && ! $request->is('login', 'logout', 'forgot-password', 'reset-password/*', 'up', 'wa/inbound')) {
             return Inertia::render('Maintenance')->toResponse($request)->setStatusCode(503);
         }
 
